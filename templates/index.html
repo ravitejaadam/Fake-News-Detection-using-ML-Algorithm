@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fake News Detection</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>Fake News Detection</h1>
+        <p>Enter the news content below to check if it's Real or Fake.</p>
+        
+        <div class="input-section">
+            <textarea id="newsInput" placeholder="Paste news content here..."></textarea>
+            <button id="predictBtn">Detect News</button>
+        </div>
+
+        <div id="loading" class="hidden">Analyzing...</div>
+
+        <div id="resultSection" class="hidden">
+            <div class="results-grid">
+                <div class="result-card">
+                    <h3>Logistic Regression</h3>
+                    <p id="lrResult" class="prediction">-</p>
+                </div>
+                <div class="result-card">
+                    <h3>SVM</h3>
+                    <p id="svmResult" class="prediction">-</p>
+                </div>
+            </div>
+            
+            <div class="final-decision">
+                <h2>Final Prediction</h2>
+                <div id="finalResult" class="prediction-large">-</div>
+                <p id="decisionReason" class="decision-reason"></p>
+            </div>
+        </div>
+        
+        <div id="errorSection" class="hidden error"></div>
+    </div>
+
+    <script>
+        document.getElementById('predictBtn').addEventListener('click', async () => {
+            const text = document.getElementById('newsInput').value.trim();
+            const loading = document.getElementById('loading');
+            const resultSection = document.getElementById('resultSection');
+            const errorSection = document.getElementById('errorSection');
+            
+            if (!text) {
+                showError("Please enter some text.");
+                return;
+            }
+
+            // Reset UI
+            loading.classList.remove('hidden');
+            resultSection.classList.add('hidden');
+            errorSection.classList.add('hidden');
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ text }),
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    displayResults(data);
+                } else {
+                    showError(data.error || "An error occurred during prediction.");
+                }
+            } catch (err) {
+                showError("Could not connect to the server.");
+            } finally {
+                loading.classList.add('hidden');
+            }
+        });
+
+        function displayResults(data) {
+            const lrEl = document.getElementById('lrResult');
+            const svmEl = document.getElementById('svmResult');
+            const finalEl = document.getElementById('finalResult');
+            const reasonEl = document.getElementById('decisionReason');
+
+            lrEl.textContent = data.logistic_regression;
+            svmEl.textContent = data.svm;
+            finalEl.textContent = data.final_prediction;
+
+            // Decision Reason
+            if (data.logistic_regression === data.svm) {
+                reasonEl.textContent = "(Both models agree)";
+            } else {
+                reasonEl.textContent = "(Models disagreed; SVM priority rule applied)";
+            }
+
+            // Add classes for styling
+            [lrEl, svmEl, finalEl].forEach(el => {
+                el.classList.remove('real', 'fake');
+                el.classList.add(el.textContent.toLowerCase());
+            });
+
+            document.getElementById('resultSection').classList.remove('hidden');
+        }
+
+        function showError(msg) {
+            const errorSection = document.getElementById('errorSection');
+            errorSection.textContent = msg;
+            errorSection.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
